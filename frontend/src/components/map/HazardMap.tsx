@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState, useCallback } from 'react';
 import { MapContainer, TileLayer, GeoJSON, Marker, CircleMarker, Popup, useMapEvents, ZoomControl } from 'react-leaflet';
 import type { Layer } from 'leaflet';
@@ -13,9 +12,9 @@ import type { HazardFeatureCollection, HazardProperties, LatLngTuple } from '../
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
 import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
-import MapSearch from '../MapSearch';
 import FlyToPlace from '../FlyToPlace';
 import type { Places } from '../../types/places';
+import { formatCoords } from '../../utils/format';
 import { apiUrl } from '../../services/apiBase';
 
 const DefaultIcon = L.icon({
@@ -30,6 +29,29 @@ const DefaultIcon = L.icon({
 
 L.Marker.prototype.options.icon = DefaultIcon;
 
+const HAZARD_LAYERS = {
+  earthquakes: { url: '/api/hazards/earthquakes', name: 'earthquake' },
+  wildfires: { url: '/api/hazards/wildfires', name: 'wildfire' },
+  floods: { url: '/api/hazards/floods', name: 'flood' },
+} as const;
+
+type HazardLayerKey = keyof typeof HAZARD_LAYERS;
+
+const ALL_LAYER_KEYS = Object.keys(HAZARD_LAYERS) as HazardLayerKey[];
+
+const fetchHazardLayer = async (url: string, signal: AbortSignal) => {
+  const res = await fetch(apiUrl(url), { signal });
+  if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+  return (await res.json()) as HazardFeatureCollection;
+};
+
+// ['wildfires', 'floods'] -> "wildfire and flood"
+const listLayerNames = (keys: HazardLayerKey[]) => {
+  const names = keys.map((key) => HAZARD_LAYERS[key].name);
+  if (names.length <= 1) return names.join('');
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+};
+
 // Lets the user pick a location by double-clicking the map
 const MapDoubleClickHandler: React.FC<{ onPick: (coords: LatLngTuple) => void }> = ({ onPick }) => {
   useMapEvents({
@@ -38,104 +60,68 @@ const MapDoubleClickHandler: React.FC<{ onPick: (coords: LatLngTuple) => void }>
   return null;
 };
 
-const formatCoords = ([lat, lon]: LatLngTuple) => `${lat.toFixed(5)}, ${lon.toFixed(5)}`;
-
 interface HazardMapProps {
-  onUserLocationChange?: (coords: LatLngTuple) => void;
+  deviceLocation: LatLngTuple | null;
+  selectedPlace: Places | null;
+  pickedLocation: LatLngTuple | null;
+  onDeviceLocationFound?: (coords: LatLngTuple) => void;
   onLocationError?: (message: string) => void;
+  onMapPick?: (coords: LatLngTuple) => void;
 }
 
-export const HazardMap: React.FC<HazardMapProps> = ({ onUserLocationChange, onLocationError }) => {
+export const HazardMap: React.FC<HazardMapProps> = ({
+  deviceLocation,
+  selectedPlace,
+  pickedLocation,
+  onDeviceLocationFound,
+  onLocationError,
+  onMapPick,
+}) => {
   // Default fallback center (California)
   const defaultCenter: LatLngTuple = [36.7783, -119.4179];
-  const [userLocation, setUserLocation] = useState<LatLngTuple | null>(null);
-  const [selectedPlace, setSelectedPlace] = useState<Places | null>(null);
-  const [pickedLocation, setPickedLocation] = useState<LatLngTuple | null>(null);
   const hasChosenLocation = selectedPlace !== null || pickedLocation !== null;
-  const [pickCount, setPickCount] = useState(0);
 
-  const handleSelectPlace = useCallback((place: Places) => {
-    setSelectedPlace(place);
-    setPickedLocation(null);
-    onUserLocationChange?.([place.lat, place.lon]);
-  }, [onUserLocationChange]);
+  const handleMapPick = useCallback((coords: LatLngTuple) => onMapPick?.(coords), [onMapPick]);
 
-  const handleMapPick = useCallback((coords: LatLngTuple) => {
-    setPickedLocation(coords);
-    setSelectedPlace(null);
-    setPickCount((count) => count + 1);
-    onUserLocationChange?.(coords);
-  }, [onUserLocationChange]);
-
-  // Prevents the function from being recreated on every render
-  const handleLocationFound = useCallback((coords: LatLngTuple) => {
-    setUserLocation(coords);
-    onUserLocationChange?.(coords);
-  }, [onUserLocationChange]);
-
-
-  const [earthquakeData, setEarthquakeData] = useState<HazardFeatureCollection | null>(null);
-  const [wildfireData, setWildfireData] = useState<HazardFeatureCollection | null>(null);
-  const [floodData, setFloodData] = useState<HazardFeatureCollection | null>(null);
-
-  const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  // Each layer loads independently; one failing must not hide the others
+  const [layers, setLayers] = useState<Partial<Record<HazardLayerKey, HazardFeatureCollection>>>({});
+  // Layers still to fetch: all of them at first, only the failed ones on retry
+  const [pendingLayers, setPendingLayers] = useState<HazardLayerKey[]>(ALL_LAYER_KEYS);
+  const [failedLayers, setFailedLayers] = useState<HazardLayerKey[]>([]);
+  const isLoading = pendingLayers.length > 0;
 
   useEffect(() => {
-    // Fetch earthquake data
-    fetch(apiUrl('/api/hazards/earthquakes'))
-      .then((res) => {
-        if (!res.ok) {
-          throw new Error(`HTTP error: ${res.status}`);
+    if (pendingLayers.length === 0) return;
+    const controller = new AbortController();
+
+    Promise.allSettled(
+      pendingLayers.map((key) => fetchHazardLayer(HAZARD_LAYERS[key].url, controller.signal))
+    ).then((results) => {
+      if (controller.signal.aborted) return;
+
+      const loaded: Partial<Record<HazardLayerKey, HazardFeatureCollection>> = {};
+      const failed: HazardLayerKey[] = [];
+      results.forEach((result, i) => {
+        const key = pendingLayers[i];
+        if (result.status === 'fulfilled') loaded[key] = result.value;
+        else {
+          console.error(`Failed to load ${key} hazard layer:`, result.reason);
+          failed.push(key);
         }
-        return res.json() as Promise<HazardFeatureCollection>;
-      })
-      .then((data) => {
-        setEarthquakeData(data);
-        setIsLoading(false);
-      })
-      .catch((err: Error) => {
-        console.error('Failed to load hazard GeoJSON:', err);
-        setError(err.message);
-        setIsLoading(false);
       });
-    
-    // Fetch wildfire data
-    fetch(apiUrl('/api/hazards/wildfires'))
-      .then((res) => {
-        if (!res.ok) {
-          throw new Error(`HTTP error: ${res.status}`);
-        }
-        return res.json() as Promise<HazardFeatureCollection>;
-      })
-      .then((data) => {
-        setWildfireData(data);
-        setIsLoading(false);
-      })
-      .catch((err: Error) => {
-        console.error('Failed to load hazard GeoJSON:', err);
-        setError(err.message);
-        setIsLoading(false);
-      });
-    
-    // Fetch 
-    fetch(apiUrl('/api/hazards/floods'))
-      .then((res) => {
-        if (!res.ok) {
-          throw new Error(`HTTP error: ${res.status}`);
-        }
-        return res.json() as Promise<HazardFeatureCollection>;
-      })
-      .then((data) => {
-        setFloodData(data);
-        setIsLoading(false);
-      })
-      .catch((err: Error) => {
-        console.error('Failed to load hazard GeoJSON:', err);
-        setError(err.message);
-        setIsLoading(false);
-      });
-  }, []);
+
+      setLayers((current) => ({ ...current, ...loaded }));
+      setFailedLayers(failed);
+      setPendingLayers([]);
+    });
+
+    return () => controller.abort();
+  }, [pendingLayers]);
+
+  const retryFailedLayers = () => {
+    setPendingLayers(failedLayers);
+    setFailedLayers([]);
+  };
 
   const onEachHazardFeature = (
     feature: Feature<Geometry, HazardProperties>,
@@ -204,51 +190,32 @@ export const HazardMap: React.FC<HazardMapProps> = ({ onUserLocationChange, onLo
   };
 
   return (
-    <div style={{ height: '100%', width: '100%', position: 'relative' }}>
-      {isLoading && (
-        <div style={{
-          position: 'absolute',
-          top: 16,
-          right: 16,
-          zIndex: 1000,
-          background: 'rgba(255, 255, 255, 0.9)',
-          padding: '6px 12px',
-          borderRadius: 4,
-          boxShadow: '0 2px 4px rgba(0,0,0,0.15)',
-          fontSize: 12
-        }}>
-          Loading hazard layers...
-        </div>
-      )}
+    <div className="hazard-map">
+      {/* Top-left keeps clear of the zoom control (top-right) and attribution (bottom-right) */}
+      <div className="map-status-stack">
+        {isLoading && (
+          <p className="map-status" role="status">
+            <span className="map-spinner" aria-hidden="true" />
+            Loading hazard layers…
+          </p>
+        )}
 
-      {error && (
-        <div style={{
-          position: 'absolute',
-          bottom: 16,
-          left: 16,
-          zIndex: 1000,
-          background: '#fee2e2',
-          color: '#991b1b',
-          padding: '8px 12px',
-          borderRadius: 4,
-          fontSize: 12
-        }}>
-          Layer error: {error}
-        </div>
-      )}
-
-      <MapSearch 
-        key={pickCount}
-        initialText={pickedLocation ? formatCoords(pickedLocation) : ''}
-        onSelectPlace={handleSelectPlace}
-      />
+        {failedLayers.length > 0 && !isLoading && (
+          <div className="map-status map-status--error" role="alert">
+            <span>Couldn't load {listLayerNames(failedLayers)} data.</span>
+            <button type="button" className="map-status__retry" onClick={retryFailedLayers}>
+              Retry
+            </button>
+          </div>
+        )}
+      </div>
 
       <MapContainer
+        className="hazard-map__container"
         center={defaultCenter}
         zoom={6}
         zoomControl={false}
         doubleClickZoom={false}
-        style={{ height: '100%', width: '100%' }}
       >
         <ZoomControl 
           position='topright'
@@ -260,7 +227,7 @@ export const HazardMap: React.FC<HazardMapProps> = ({ onUserLocationChange, onLo
         />
 
         <LocationController
-          onLocationFound={handleLocationFound}
+          onLocationFound={onDeviceLocationFound}
           onLocationError={onLocationError}
           enabled={!hasChosenLocation}
         />
@@ -269,9 +236,9 @@ export const HazardMap: React.FC<HazardMapProps> = ({ onUserLocationChange, onLo
         
         <FlyToPlace place={selectedPlace} />
 
-        {userLocation && (
+        {deviceLocation && (
           <CircleMarker
-            center={userLocation}
+            center={deviceLocation}
             radius={8}
             pathOptions={{ color: '#ffffff', weight: 2, fillColor: '#2563eb', fillOpacity: 1 }}
           >
@@ -297,25 +264,25 @@ export const HazardMap: React.FC<HazardMapProps> = ({ onUserLocationChange, onLo
           </Marker>
         )}
 
-        {earthquakeData && (
+        {layers.earthquakes && (
           <GeoJSON
-            data={earthquakeData}
+            data={layers.earthquakes}
             onEachFeature={onEachHazardFeature}
             pointToLayer={createCircleMarker}
           />
         )}
 
-        {wildfireData && (
+        {layers.wildfires && (
           <GeoJSON
-            data={wildfireData}
+            data={layers.wildfires}
             onEachFeature={onEachHazardFeature}
             style={setWildfireStyle}
           />
         )}
 
-        {floodData && (
+        {layers.floods && (
           <GeoJSON
-            data={floodData}
+            data={layers.floods}
             onEachFeature={onEachHazardFeature}
           />
         )}
