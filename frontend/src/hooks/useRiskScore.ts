@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { LatLngTuple } from '../types/hazards';
+import { apiUrl } from '../services/apiBase';
 
 export interface RiskScoreResponse {
   combined_risk: number;
@@ -61,7 +62,7 @@ export function useRiskScore(location: LatLngTuple | null): RiskScoreState {
     const controller = new AbortController();
     setState({ status: 'loading' });
 
-    fetch(`/api/risk/score?lat=${lat}&lon=${lon}`, { signal: controller.signal })
+    fetch(apiUrl(`/api/risk/score?lat=${lat}&lon=${lon}`), { signal: controller.signal })
       .then((res) => {
         if (!res.ok) throw new Error(`Unable to load risk score (HTTP ${res.status}).`);
         return res.json() as Promise<RiskScoreResponse>;

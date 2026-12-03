@@ -15,6 +15,7 @@ import markerShadow from 'leaflet/dist/images/marker-shadow.png';
 import FlyToPlace from '../FlyToPlace';
 import type { Places } from '../../types/places';
 import { formatCoords } from '../../utils/format';
+import { apiUrl } from '../../services/apiBase';
 
 const DefaultIcon = L.icon({
   iconUrl: markerIcon,
@@ -39,7 +40,7 @@ type HazardLayerKey = keyof typeof HAZARD_LAYERS;
 const ALL_LAYER_KEYS = Object.keys(HAZARD_LAYERS) as HazardLayerKey[];
 
 const fetchHazardLayer = async (url: string, signal: AbortSignal) => {
-  const res = await fetch(url, { signal });
+  const res = await fetch(apiUrl(url), { signal });
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
   return (await res.json()) as HazardFeatureCollection;
 };
