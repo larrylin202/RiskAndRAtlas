@@ -15,7 +15,8 @@ import markerIcon from 'leaflet/dist/images/marker-icon.png';
 import markerShadow from 'leaflet/dist/images/marker-shadow.png';
 import MapSearch from '../MapSearch';
 import FlyToPlace from '../FlyToPlace';
-import type { Places } from '../../types/places'
+import type { Places } from '../../types/places';
+import { apiUrl } from '../../services/apiBase';
 
 const DefaultIcon = L.icon({
   iconUrl: markerIcon,
@@ -82,7 +83,7 @@ export const HazardMap: React.FC<HazardMapProps> = ({ onUserLocationChange, onLo
 
   useEffect(() => {
     // Fetch earthquake data
-    fetch('/api/hazards/earthquakes')
+    fetch(apiUrl('/api/hazards/earthquakes'))
       .then((res) => {
         if (!res.ok) {
           throw new Error(`HTTP error: ${res.status}`);
@@ -100,7 +101,7 @@ export const HazardMap: React.FC<HazardMapProps> = ({ onUserLocationChange, onLo
       });
     
     // Fetch wildfire data
-    fetch('/api/hazards/wildfires')
+    fetch(apiUrl('/api/hazards/wildfires'))
       .then((res) => {
         if (!res.ok) {
           throw new Error(`HTTP error: ${res.status}`);
@@ -118,7 +119,7 @@ export const HazardMap: React.FC<HazardMapProps> = ({ onUserLocationChange, onLo
       });
     
     // Fetch 
-    fetch('/api/hazards/floods')
+    fetch(apiUrl('/api/hazards/floods'))
       .then((res) => {
         if (!res.ok) {
           throw new Error(`HTTP error: ${res.status}`);

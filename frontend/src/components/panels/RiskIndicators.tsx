@@ -1,6 +1,6 @@
-
 import React, { useEffect, useState } from 'react';
 import type { LatLngTuple } from '../../types/hazards';
+import { apiUrl } from '../../services/apiBase';
 
 interface RiskIndicatorsProps {
   userLocation: LatLngTuple | null;
@@ -43,7 +43,7 @@ const RiskIndicators: React.FC<RiskIndicatorsProps> = ({ userLocation, locationE
 
       try {
         const response = await fetch(
-          `/api/risk/score?lat=${latitude}&lon=${longitude}`,
+          apiUrl(`/api/risk/score?lat=${latitude}&lon=${longitude}`),
           { signal: controller.signal }
         );
 
