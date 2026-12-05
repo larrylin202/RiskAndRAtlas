@@ -44,3 +44,6 @@ class Config:
     MAX_WAIT_SECONDS = 3.0
     MAX_CACHE_SIZE = 100
     CACHE_SECONDS = 6 * 60 * 60 # 6 hours
+
+    #Deploy
+    FRONTEND_ORIGIN = os.getenv("FRONTEND_ORIGIN", "*")
