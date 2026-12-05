@@ -35,3 +35,11 @@ class IngestRun(db.Model):
     last_success_at = db.Column(db.DateTime(timezone=True))
     row_count = db.Column(db.Integer)                       # features in the feed at last success
     last_error = db.Column(db.Text)                         # None after a success
+
+
+class Account(db.Model):
+    __tablename__ = "accounts"
+
+    username = db.Column(db.Text, primary_key=True)
+    password = db.Column(db.Text, nullable=False)
+    saved_locations = db.Column(JSONB, nullable=False, default=dict)
