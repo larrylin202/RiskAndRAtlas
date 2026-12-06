@@ -1,3 +1,4 @@
+import { apiUrl } from './apiBase';
 
 export interface AccountResponse {
     username: string;
@@ -7,7 +8,7 @@ export async function signIn(username: string, password: string) {
     const controller = new AbortController();
 
     try {
-        const res = await fetch(`/api/account/authenticate?username=${username}&password=${password}`, { signal: controller.signal})
+        const res = await fetch(apiUrl(`/api/account/authenticate?username=${username}&password=${password}`), { signal: controller.signal})
         let body = await res.json();
         if (!res.ok) {
             throw new Error(`Unable to authenticate: ${body["error"]}.`);
@@ -24,7 +25,7 @@ export async function signIn(username: string, password: string) {
 export async function createAccount(username: string, password: string) {
     const controller = new AbortController();
     try {
-        const res = await fetch(`/api/account/create_account?username=${username}&password=${password}`, {signal: controller.signal});
+        const res = await fetch(apiUrl(`/api/account/create_account?username=${username}&password=${password}`), {signal: controller.signal});
         let body = await res.json();
 
         if (!res.ok) {
