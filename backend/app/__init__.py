@@ -51,6 +51,9 @@ def create_app():
     from .api.scoring import scoring_bp
     app.register_blueprint(scoring_bp, url_prefix="/api/risk")
 
+    from .api.account import account_bp
+    app.register_blueprint(account_bp, url_prefix="/api/account")
+
     db.init_app(app)
     migrate.init_app(app, db)
     from . import models # so Alembic sees the tables

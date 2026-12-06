@@ -2,6 +2,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import HazardMap from './components/map/HazardMap';
 import Sidebar from './components/sidebar/Sidebar';
+import TopBar from './components/topbar/TopBar';
 import type { LatLngTuple } from './types/hazards';
 import type { Places } from './types/places';
 import { formatCoords } from './utils/format';
@@ -48,6 +49,7 @@ export const App: React.FC = () => {
         initialSearchText={pickedLocation ? formatCoords(pickedLocation) : ''}
       />
       <div className="atlas-map">
+        <TopBar></TopBar>
         <HazardMap
           deviceLocation={deviceLocation}
           selectedPlace={selectedPlace}

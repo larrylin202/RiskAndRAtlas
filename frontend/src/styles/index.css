@@ -46,6 +46,7 @@
   --space-8: 32px;
   --space-10: 40px;
   --space-12: 48px;
+  --space-13: 52px;
 
   /* Shape */
   --radius-md: 12px;
@@ -114,6 +115,7 @@ body {
   flex: 1;
   min-width: 0;
   height: 100%;
+  overflow-y: auto;
 }
 
 /* Narrow screens: sidebar on top, map underneath, page scrolls */
@@ -638,4 +640,104 @@ body {
   clip: rect(0 0 0 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* --------- TopBar --------- */
+.atlas-topbar {
+  background-color: var(--atlas-paper);
+  height: var(--space-13);
+}
+
+.atlas-topbar-content {
+  display: flex;
+  justify-content: right;
+  height: 100%;
+  padding: var(--space-2) var(--space-10) var(--space-2) var(--space-10);
+  gap: var(--space-10);
+}
+
+.atlas-topbar-content p {
+  height: fit-content;
+  padding: var(--space-2);
+  margin-top: 0;
+}
+
+.sign-up-button,
+.sign-in-button,
+.log-out-button {
+  background-color: var(--atlas-card);
+  font-size: var(--text-md);
+  font-family: var(--atlas-serif);
+  padding-inline: var(--space-10);
+  border-radius: var(--radius-md);
+  border: none;
+}
+
+.sign-up-button:hover,
+.sign-in-button:hover,
+.log-out-button:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+.account-popup {
+  background-color: var(--atlas-paper);
+  display: flex;
+  width: 300px;
+  height: fit-content;
+  justify-content: center;
+  padding: 10px;
+  gap: 10px;
+  position: fixed;
+  z-index: 1001;
+  top: 65px;
+  left: calc(100% - 325px);
+  border-radius: var(--radius-lg);
+}
+
+.sign-in,
+.sign-up {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sign-in label,
+.sign-up label {
+  text-align: center;
+}
+
+.sign-in input,
+.sign-up input {
+  min-width: 0;
+  height: calc(var(--control-height) + 2px);
+  padding: 0 var(--space-3) 0 var(--space-6);
+  border: 0;
+  border-radius: var(--radius-pill);
+  color: var(--atlas-ink);
+  background: var(--atlas-card);
+  font-family: var(--atlas-serif);
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+
+.sign-in button,
+.sign-up button {
+  background-color: var(--atlas-card);
+  font-size: var(--text-md);
+  font-family: var(--atlas-serif);
+  padding-inline: var(--space-10);
+  border-radius: var(--radius-md);
+  border: none;
+}
+
+.sign-in button:hover,
+.sign-up button:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
+}
+
+.sign-in input:focus,
+.sign-up input:focus {
+  outline: solid 2px var(--atlas-ink);
 }
