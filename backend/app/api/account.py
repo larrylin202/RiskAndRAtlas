@@ -1,4 +1,5 @@
 import re
+import time
 from flask import Blueprint, current_app, jsonify, request
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from sqlalchemy.exc import IntegrityError
@@ -16,6 +17,23 @@ EMAIL_MAX = 254
 EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MAX_SAVED_LOCATIONS = 50
 MAX_LOCATION_NAME = 100
+SIGNIN_MAX_FAILURES = 5
+SIGNIN_WINDOW_SECONDS = 15 * 60
+# shortcut: counters live in this process only (each gunicorn worker counts separately) and are lost on
+# restart, and behind a proxy without ProxyFix the IP is the proxy's; move to Redis if that matters
+_signin_failures = {}  # (ip, identifier) -> monotonic times of recent failed attempts
+
+
+def _recent_failures(key):
+    now = time.monotonic()
+    if len(_signin_failures) > 10_000:  # forget stale keys so random usernames can't grow this forever
+        for k in [k for k, v in _signin_failures.items() if not v or now - v[-1] > SIGNIN_WINDOW_SECONDS]:
+            del _signin_failures[k]
+    recent = [t for t in _signin_failures.get(key, []) if now - t < SIGNIN_WINDOW_SECONDS]
+    _signin_failures[key] = recent
+    return recent
+
+
 # checked when the username is unknown so signin takes the same time either way
 DUMMY_HASH = generate_password_hash("not-a-real-password")
 
@@ -98,11 +116,20 @@ def signin():
     if creds is None:
         return jsonify({"error": "username and password are required"}), 400
     identifier, password = creds  # the "username" field accepts either a username or an email
+    key = (request.remote_addr, identifier[:EMAIL_MAX])
+    recent = _recent_failures(key)
+    if len(recent) >= SIGNIN_MAX_FAILURES:
+        wait = int(SIGNIN_WINDOW_SECONDS - (time.monotonic() - recent[0])) + 1
+        res = jsonify({"error": "Too many failed sign-in attempts. Try again later."})
+        res.status_code, res.headers["Retry-After"] = 429, str(wait)
+        return res
     account = (Account.query.filter_by(email=identifier).first() if "@" in identifier
                else db.session.get(Account, identifier))
     # one message for unknown user and wrong password, so usernames can't be probed
     if not check_password_hash(account.password if account else DUMMY_HASH, password) or account is None:
+        recent.append(time.monotonic())
         return jsonify({"error": "Incorrect username or password"}), 401
+    _signin_failures.pop(key, None)
     return _session_response(account.username)
 
 
