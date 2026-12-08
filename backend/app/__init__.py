@@ -47,6 +47,9 @@ def create_app():
     from .api.hazards import hazards_bp
     app.register_blueprint(hazards_bp, url_prefix="/api/hazards")
     
+    from .api.account import account_bp
+    app.register_blueprint(account_bp, url_prefix="/api/account")
+
     # Register the risk scoring blueprint
     from .api.scoring import scoring_bp
     app.register_blueprint(scoring_bp, url_prefix="/api/risk")

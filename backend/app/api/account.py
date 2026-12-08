@@ -1,0 +1,137 @@
+from flask import Blueprint, current_app, jsonify, request
+from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
+from sqlalchemy.exc import IntegrityError
+from werkzeug.security import check_password_hash, generate_password_hash
+from ..extensions import db
+from ..models import Account
+
+account_bp = Blueprint("account", __name__)
+
+USERNAME_MIN, USERNAME_MAX = 3, 64
+PASSWORD_MIN, PASSWORD_MAX = 8, 128
+TOKEN_MAX_AGE_SECONDS = 30 * 24 * 3600
+MAX_SAVED_LOCATIONS = 50
+MAX_LOCATION_NAME = 100
+# checked when the username is unknown so signin takes the same time either way
+DUMMY_HASH = generate_password_hash("not-a-real-password")
+
+
+def _serializer():
+    return URLSafeTimedSerializer(current_app.config["SECRET_KEY"], salt="account-token")
+
+
+def _credentials():
+    """Return (username, password) from the JSON body, or None when malformed."""
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return None
+    username, password = body.get("username"), body.get("password")
+    if not isinstance(username, str) or not isinstance(password, str):
+        return None
+    return username.strip().lower(), password
+
+
+def _session_response(username, status=200):
+    # tokens signed with the built-in dev key could be forged by anyone who reads the repo
+    if current_app.config["SECRET_KEY"] == "fallback-dev-key" and not current_app.debug:
+        current_app.logger.error("SECRET_KEY is not set; refusing to issue account tokens")
+        return jsonify({"error": "Accounts are not configured on this server"}), 500
+    return jsonify({"username": username, "token": _serializer().dumps(username)}), status
+
+
+def current_account():
+    """The Account for the request's bearer token, or None."""
+    header = request.headers.get("Authorization", "")
+    if not header.startswith("Bearer "):
+        return None
+    try:
+        username = _serializer().loads(header[7:], max_age=TOKEN_MAX_AGE_SECONDS)
+    except (BadSignature, SignatureExpired):
+        return None
+    return db.session.get(Account, username)
+
+
+@account_bp.route("/signup", methods=["POST"])
+def signup():
+    creds = _credentials()
+    if creds is None:
+        return jsonify({"error": "username and password are required"}), 400
+    username, password = creds
+    if not USERNAME_MIN <= len(username) <= USERNAME_MAX:
+        return jsonify({"error": f"Username must be {USERNAME_MIN}-{USERNAME_MAX} characters"}), 400
+    if not PASSWORD_MIN <= len(password) <= PASSWORD_MAX:
+        return jsonify({"error": f"Password must be {PASSWORD_MIN}-{PASSWORD_MAX} characters"}), 400
+
+    db.session.add(Account(username=username, password=generate_password_hash(password), saved_locations={}))
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        return jsonify({"error": "That username is taken"}), 409
+    return _session_response(username, 201)
+
+
+@account_bp.route("/signin", methods=["POST"])
+def signin():
+    creds = _credentials()
+    if creds is None:
+        return jsonify({"error": "username and password are required"}), 400
+    username, password = creds
+    account = db.session.get(Account, username)
+    # one message for unknown user and wrong password, so usernames can't be probed
+    if not check_password_hash(account.password if account else DUMMY_HASH, password) or account is None:
+        return jsonify({"error": "Incorrect username or password"}), 401
+    return _session_response(username)
+
+
+@account_bp.route("/me", methods=["GET"])
+def me():
+    account = current_account()
+    if account is None:
+        return jsonify({"error": "Not signed in"}), 401
+    return jsonify({"username": account.username})
+
+
+@account_bp.route("/locations", methods=["GET"])
+def list_locations():
+    account = current_account()
+    if account is None:
+        return jsonify({"error": "Not signed in"}), 401
+    return jsonify(account.saved_locations or {})
+
+
+@account_bp.route("/locations/<name>", methods=["PUT"])
+def save_location(name):
+    account = current_account()
+    if account is None:
+        return jsonify({"error": "Not signed in"}), 401
+    body = request.get_json(silent=True)
+    lat, lon = (body.get("lat"), body.get("lon")) if isinstance(body, dict) else (None, None)
+    is_number = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
+    if not (is_number(lat) and is_number(lon) and -90 <= lat <= 90 and -180 <= lon <= 180):
+        return jsonify({"error": "lat and lon are required and must be valid coordinates"}), 400
+    name = name.strip()
+    if not 1 <= len(name) <= MAX_LOCATION_NAME:
+        return jsonify({"error": f"Name must be 1-{MAX_LOCATION_NAME} characters"}), 400
+
+    # assign a new dict: SQLAlchemy doesn't see in-place changes to JSONB
+    locations = dict(account.saved_locations or {})
+    if name not in locations and len(locations) >= MAX_SAVED_LOCATIONS:
+        return jsonify({"error": f"You can save up to {MAX_SAVED_LOCATIONS} locations"}), 400
+    locations[name] = {"lat": lat, "lon": lon}
+    account.saved_locations = locations
+    db.session.commit()
+    return jsonify(locations)
+
+
+@account_bp.route("/locations/<name>", methods=["DELETE"])
+def delete_location(name):
+    account = current_account()
+    if account is None:
+        return jsonify({"error": "Not signed in"}), 401
+    locations = dict(account.saved_locations or {})
+    if locations.pop(name.strip(), None) is None:
+        return jsonify({"error": "No such saved location"}), 404
+    account.saved_locations = locations
+    db.session.commit()
+    return jsonify(locations)
