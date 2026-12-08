@@ -2,7 +2,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import HazardMap from './components/map/HazardMap';
 import Sidebar from './components/sidebar/Sidebar';
-import type { LatLngTuple } from './types/hazards';
+import type { FacilityKind, LatLngTuple } from './types/hazards';
 import type { Places } from './types/places';
 import { formatCoords } from './utils/format';
 
@@ -12,11 +12,18 @@ export const App: React.FC = () => {
   const [selectedPlace, setSelectedPlace] = useState<Places | null>(null);
   const [pickedLocation, setPickedLocation] = useState<LatLngTuple | null>(null);
   const [pickCount, setPickCount] = useState(0);
+  const [facilityKinds, setFacilityKinds] = useState<FacilityKind[]>([]);
   const [locationError, setLocationError] = useState<string | null>(null);
 
   const handleSelectPlace = useCallback((place: Places) => {
     setSelectedPlace(place);
     setPickedLocation(null);
+  }, []);
+
+  const toggleFacility = useCallback((kind: FacilityKind) => {
+    setFacilityKinds((current) =>
+      current.includes(kind) ? current.filter((k) => k !== kind) : [...current, kind]
+    );
   }, []);
 
   const handleMapPick = useCallback((coords: LatLngTuple) => {
@@ -44,6 +51,8 @@ export const App: React.FC = () => {
         locationLabel={locationLabel}
         locationError={locationError}
         onSelectPlace={handleSelectPlace}
+        facilityKinds={facilityKinds}
+        onToggleFacility={toggleFacility}
         searchKey={pickCount}
         initialSearchText={pickedLocation ? formatCoords(pickedLocation) : ''}
       />
@@ -52,6 +61,7 @@ export const App: React.FC = () => {
           deviceLocation={deviceLocation}
           selectedPlace={selectedPlace}
           pickedLocation={pickedLocation}
+          facilityKinds={facilityKinds}
           onDeviceLocationFound={setDeviceLocation}
           onLocationError={setLocationError}
           onMapPick={handleMapPick}

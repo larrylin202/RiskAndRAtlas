@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import DataRow from './DataRow';
 import SidebarSearch from './SidebarSearch';
 import useRiskScore, { type RiskScoreResponse } from '../../hooks/useRiskScore';
-import type { LatLngTuple } from '../../types/hazards';
+import type { FacilityKind, LatLngTuple } from '../../types/hazards';
 import type { Places } from '../../types/places';
 import { getRiskLevel } from '../../utils/riskLevel';
 
@@ -28,10 +28,10 @@ const RISKS: { key: RiskKey; label: string; icon: IconComponent; color: string }
   { key: 'flood', label: 'Flood', icon: FloodIcon, color: 'var(--atlas-hazard-flood)' },
 ];
 
-const FACILITIES: { label: string; icon: IconComponent }[] = [
-  { label: 'Hospitals', icon: HospitalIcon },
-  { label: 'Shelters', icon: ShelterIcon },
-  { label: 'Fire Stations', icon: FireStationIcon },
+const FACILITIES: { kind: FacilityKind; label: string; icon: IconComponent }[] = [
+  { kind: 'hospital', label: 'Hospitals', icon: HospitalIcon },
+  { kind: 'shelter', label: 'Shelters', icon: ShelterIcon },
+  { kind: 'fire_station', label: 'Fire Stations', icon: FireStationIcon },
 ];
 
 const PENDING_SCORE = '--';
@@ -45,6 +45,9 @@ interface SidebarProps {
   locationLabel: string | null;
   locationError: string | null;
   onSelectPlace: (place: Places) => void;
+  // Facility types currently drawn on the map
+  facilityKinds: FacilityKind[];
+  onToggleFacility: (kind: FacilityKind) => void;
   // Changing this remounts the search bar so it picks up a new initialSearchText
   searchKey: number;
   initialSearchText: string;
@@ -55,6 +58,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   locationLabel,
   locationError,
   onSelectPlace,
+  facilityKinds,
+  onToggleFacility,
   searchKey,
   initialSearchText,
 }) => {
@@ -242,7 +247,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         <section aria-labelledby="facilities-heading" className="facility-section">
           <h2 id="facilities-heading">Facilities in your Area</h2>
           <div className="row-list">
-            {FACILITIES.map(({ label, icon }) => (
+            {FACILITIES.map(({ kind, label, icon }) => (
               <DataRow
                 key={label}
                 icon={icon}
@@ -250,7 +255,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 isOpen={openRow === label}
                 onToggle={() => toggleRow(label)}
               >
-                Facility data integration pending.
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={facilityKinds.includes(kind)}
+                    onChange={() => onToggleFacility(kind)}
+                  />{' '}
+                  Show on map
+                </label>
+                <p className="score-caption">
+                  Data from OpenStreetMap. Zoom in to roughly city level to load results.
+                </p>
               </DataRow>
             ))}
           </div>

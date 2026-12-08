@@ -6,7 +6,8 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
 import LocationController from './LocationController';
-import type { HazardFeatureCollection, HazardProperties, LatLngTuple } from '../../types/hazards';
+import FacilityLayers from './FacilityLayers';
+import type { FacilityKind, HazardFeatureCollection, HazardProperties, LatLngTuple } from '../../types/hazards';
 
 // Leaflet default marker icon resolution for bundlers
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
@@ -64,6 +65,7 @@ interface HazardMapProps {
   deviceLocation: LatLngTuple | null;
   selectedPlace: Places | null;
   pickedLocation: LatLngTuple | null;
+  facilityKinds: FacilityKind[];
   onDeviceLocationFound?: (coords: LatLngTuple) => void;
   onLocationError?: (message: string) => void;
   onMapPick?: (coords: LatLngTuple) => void;
@@ -73,6 +75,7 @@ export const HazardMap: React.FC<HazardMapProps> = ({
   deviceLocation,
   selectedPlace,
   pickedLocation,
+  facilityKinds,
   onDeviceLocationFound,
   onLocationError,
   onMapPick,
@@ -286,6 +289,7 @@ export const HazardMap: React.FC<HazardMapProps> = ({
             onEachFeature={onEachHazardFeature}
           />
         )}
+        <FacilityLayers kinds={facilityKinds} />
       </MapContainer>
     </div>
   );
