@@ -7,6 +7,7 @@ import { UserIcon } from './icons';
 export const AccountSection: React.FC = () => {
   const [mode, setMode] = useState<AccountMode>('signin');
   const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -18,7 +19,8 @@ export const AccountSection: React.FC = () => {
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const name = username.trim();
-    if (!name || !password || busy) return;
+    const address = email.trim();
+    if (!name || !password || busy || (mode === 'signup' && !address)) return;
 
     controllerRef.current?.abort();
     const controller = new AbortController();
@@ -26,7 +28,7 @@ export const AccountSection: React.FC = () => {
     setBusy(true);
     setError(null);
     try {
-      const account = await submitAccount(mode, name, password, controller.signal);
+      const account = await submitAccount(mode, name, password, mode === 'signup' ? address : undefined, controller.signal);
       setSignedInAs(account.username);
       setPassword('');
     } catch (err) {
@@ -82,6 +84,19 @@ export const AccountSection: React.FC = () => {
                 required
               />
             </label>
+            {mode === 'signup' && (
+              <label className="account-field">
+                <span>Email</span>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  autoComplete="email"
+                  maxLength={254}
+                  required
+                />
+              </label>
+            )}
             <label className="account-field">
               <span>Password</span>
               <input
@@ -100,7 +115,7 @@ export const AccountSection: React.FC = () => {
             <button
               type="submit"
               className="account-button"
-              disabled={busy || !username.trim() || !password}
+              disabled={busy || !username.trim() || !password || (mode === 'signup' && !email.trim())}
             >
               {busy ? 'Please wait…' : mode === 'signin' ? 'Sign in' : 'Create account'}
             </button>

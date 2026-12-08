@@ -1,3 +1,4 @@
+import re
 from flask import Blueprint, current_app, jsonify, request
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from sqlalchemy.exc import IntegrityError
@@ -10,6 +11,9 @@ account_bp = Blueprint("account", __name__)
 USERNAME_MIN, USERNAME_MAX = 3, 64
 PASSWORD_MIN, PASSWORD_MAX = 8, 128
 TOKEN_MAX_AGE_SECONDS = 30 * 24 * 3600
+EMAIL_MAX = 254
+# deliberately loose: the only real check is a confirmation email, which doesn't exist yet
+EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 MAX_SAVED_LOCATIONS = 50
 MAX_LOCATION_NAME = 100
 # checked when the username is unknown so signin takes the same time either way
@@ -54,20 +58,35 @@ def current_account():
 @account_bp.route("/signup", methods=["POST"])
 def signup():
     creds = _credentials()
-    if creds is None:
-        return jsonify({"error": "username and password are required"}), 400
+    body = request.get_json(silent=True)
+    email = body.get("email") if isinstance(body, dict) else None
+    if creds is None or not isinstance(email, str):
+        return jsonify({"error": "username, email and password are required"}), 400
     username, password = creds
+    email = email.strip().lower()
+    if len(email) > EMAIL_MAX or not EMAIL_PATTERN.match(email):
+        return jsonify({"error": "Enter a valid email address"}), 400
     if not USERNAME_MIN <= len(username) <= USERNAME_MAX:
         return jsonify({"error": f"Username must be {USERNAME_MIN}-{USERNAME_MAX} characters"}), 400
     if not PASSWORD_MIN <= len(password) <= PASSWORD_MAX:
         return jsonify({"error": f"Password must be {PASSWORD_MIN}-{PASSWORD_MAX} characters"}), 400
 
-    db.session.add(Account(username=username, password=generate_password_hash(password), saved_locations={}))
+    def taken():
+        if db.session.get(Account, username):
+            return "That username is taken"
+        if Account.query.filter_by(email=email).first():
+            return "An account with that email already exists"
+        return None
+
+    # the unique constraints are the real guard; this check just gives a clear message
+    if (message := taken()):
+        return jsonify({"error": message}), 409
+    db.session.add(Account(username=username, email=email, password=generate_password_hash(password), saved_locations={}))
     try:
         db.session.commit()
-    except IntegrityError:
+    except IntegrityError:  # someone signed up with the same name/email between the check and the insert
         db.session.rollback()
-        return jsonify({"error": "That username is taken"}), 409
+        return jsonify({"error": taken() or "That username or email is already registered"}), 409
     return _session_response(username, 201)
 
 

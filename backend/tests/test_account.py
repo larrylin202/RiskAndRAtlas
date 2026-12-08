@@ -17,8 +17,9 @@ def username(app):
         db.session.commit()
 
 
-def signup(client, username, password="correct horse"):
-    return client.post("/api/account/signup", json={"username": username, "password": password})
+def signup(client, username, password="correct horse", email=None):
+    email = email or f"{username}@example.com"
+    return client.post("/api/account/signup", json={"username": username, "email": email, "password": password})
 
 
 def auth(res):
@@ -41,8 +42,17 @@ def test_signup_validation(client, username):
     assert signup(client, username, "short").status_code == 400
     assert signup(client, "ab").status_code == 400
     assert client.post("/api/account/signup", json={"username": 5, "password": "correct horse"}).status_code == 400
+    assert signup(client, username, email="not-an-email").status_code == 400
+    assert client.post("/api/account/signup", json={"username": username, "password": "correct horse"}).status_code == 400  # no email
     assert signup(client, username).status_code == 201
-    assert signup(client, username).status_code == 409
+    assert signup(client, username, email="other@example.com").status_code == 409
+
+
+def test_signup_rejects_an_email_already_in_use(client, username):
+    email = f"{username}@example.com"
+    assert signup(client, username, email=email).status_code == 201
+    res = signup(client, f"{username}-b", email=email.upper())  # emails compare case-insensitively
+    assert res.status_code == 409 and "email" in res.get_json()["error"]
 
 
 def test_locations_need_a_valid_token(client, username):

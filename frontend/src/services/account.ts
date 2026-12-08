@@ -2,18 +2,19 @@ import { apiUrl } from './apiBase';
 
 export type AccountMode = 'signin' | 'signup';
 
-// POST /api/account/{signin|signup} with {username, password} -> {username, token}, errors as {error}.
+// POST /api/account/{signin|signup} with {username, password} (+ email for signup) -> {username, token}, errors as {error}.
 // shortcut: the token is returned but not stored or sent yet, so sessions don't survive a reload
 export async function submitAccount(
   mode: AccountMode,
   username: string,
   password: string,
+  email?: string,
   signal?: AbortSignal
 ): Promise<{ username: string }> {
   const res = await fetch(apiUrl(`/api/account/${mode}`), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, password }),
+    body: JSON.stringify({ username, password, email }),
     signal,
   });
   let body: unknown = null;

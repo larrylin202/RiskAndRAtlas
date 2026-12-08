@@ -41,5 +41,7 @@ class Account(db.Model):
     __tablename__ = "accounts"
 
     username = db.Column(db.Text, primary_key=True)
+    # lowercase; nullable only because accounts created before emails existed have none
+    email = db.Column(db.Text, unique=True)
     password = db.Column(db.Text, nullable=False)
     saved_locations = db.Column(JSONB, nullable=False, default=dict)
