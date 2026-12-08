@@ -90,3 +90,24 @@ export async function submitAccount(
   }
   return { username: body.username, token: body.token };
 }
+
+export type SavedLocations = Record<string, { lat: number; lon: number }>;
+
+// GET/PUT/DELETE /api/account/locations[/<name>]; every call returns the full {name: {lat, lon}} map.
+export async function requestLocations(
+  session: Session,
+  method: 'GET' | 'PUT' | 'DELETE',
+  name?: string,
+  coords?: { lat: number; lon: number },
+  signal?: AbortSignal
+): Promise<SavedLocations> {
+  const res = await fetch(apiUrl(`/api/account/locations${name ? `/${encodeURIComponent(name)}` : ''}`), {
+    method,
+    headers: { ...authHeaders(session), ...(coords ? { 'Content-Type': 'application/json' } : {}) },
+    body: coords ? JSON.stringify(coords) : undefined,
+    signal,
+  });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(typeof body?.error === 'string' ? body.error : `Request failed (HTTP ${res.status}).`);
+  return body as SavedLocations;
+}

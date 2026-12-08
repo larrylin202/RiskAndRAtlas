@@ -5,6 +5,8 @@ import Sidebar from './components/sidebar/Sidebar';
 import type { FacilityKind, LatLngTuple } from './types/hazards';
 import type { Places } from './types/places';
 import { formatCoords } from './utils/format';
+import { loadSession, type Session } from './services/account';
+import { useSavedLocations } from './hooks/useSavedLocations';
 
 export const App: React.FC = () => {
   // GPS position, a place chosen from search, or a spot double-clicked on the map
@@ -14,6 +16,8 @@ export const App: React.FC = () => {
   const [pickCount, setPickCount] = useState(0);
   const [facilityKinds, setFacilityKinds] = useState<FacilityKind[]>([]);
   const [locationError, setLocationError] = useState<string | null>(null);
+  const [session, setSession] = useState<Session | null>(loadSession);
+  const saved = useSavedLocations(session);
 
   const handleSelectPlace = useCallback((place: Places) => {
     setSelectedPlace(place);
@@ -55,6 +59,12 @@ export const App: React.FC = () => {
         onToggleFacility={toggleFacility}
         searchKey={pickCount}
         initialSearchText={pickedLocation ? formatCoords(pickedLocation) : ''}
+        session={session}
+        onSessionChange={setSession}
+        savedLocations={saved.locations}
+        savedError={saved.error}
+        onSaveLocation={saved.save}
+        onRemoveLocation={saved.remove}
       />
       <div className="atlas-map">
         <HazardMap
@@ -62,6 +72,7 @@ export const App: React.FC = () => {
           selectedPlace={selectedPlace}
           pickedLocation={pickedLocation}
           facilityKinds={facilityKinds}
+          savedLocations={saved.locations}
           onDeviceLocationFound={setDeviceLocation}
           onLocationError={setLocationError}
           onMapPick={handleMapPick}

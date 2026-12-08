@@ -107,6 +107,8 @@ body {
   height: 100%;
   overflow-y: auto;
   background: var(--atlas-paper);
+  display: flex;
+  flex-direction: column;
 }
 
 .atlas-map {
@@ -163,7 +165,18 @@ body {
 }
 
 .atlas-content {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
   padding: var(--space-3) var(--space-4) var(--space-8);
+}
+
+.account-footer {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  padding-bottom: var(--space-3);
+  background: var(--atlas-paper);
 }
 
 .atlas-sidebar h2 {

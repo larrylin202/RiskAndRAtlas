@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import DataRow from './DataRow';
 import SidebarSearch from './SidebarSearch';
 import AccountSection from './AccountSection';
+import SavedLocations from './SavedLocations';
+import type { Session, SavedLocations as Saved } from '../../services/account';
 import useRiskScore, { type RiskScoreResponse } from '../../hooks/useRiskScore';
 import type { FacilityKind, LatLngTuple } from '../../types/hazards';
 import type { Places } from '../../types/places';
@@ -52,6 +54,12 @@ interface SidebarProps {
   // Changing this remounts the search bar so it picks up a new initialSearchText
   searchKey: number;
   initialSearchText: string;
+  session: Session | null;
+  onSessionChange: (session: Session | null) => void;
+  savedLocations: Saved;
+  savedError: string | null;
+  onSaveLocation: (name: string, lat: number, lon: number) => void;
+  onRemoveLocation: (name: string) => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -63,6 +71,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onToggleFacility,
   searchKey,
   initialSearchText,
+  session,
+  onSessionChange,
+  savedLocations,
+  savedError,
+  onSaveLocation,
+  onRemoveLocation,
 }) => {
   const [openRow, setOpenRow] = useState<string | null>(null);
   const risk = useRiskScore(location);
@@ -272,7 +286,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
         </section>
 
-        <AccountSection />
+        <AccountSection signedInAs={session?.username ?? null} onSessionChange={onSessionChange}>
+          {session && (
+            <SavedLocations
+              locations={savedLocations}
+              error={savedError}
+              location={location}
+              locationLabel={locationLabel}
+              onSave={onSaveLocation}
+              onRemove={onRemoveLocation}
+              isOpen={openRow === 'Saved Locations'}
+              onToggle={() => toggleRow('Saved Locations')}
+              onGo={(name, lat, lon) =>
+                onSelectPlace({ id: -1, lat, lon, label: name, bounds: [[lat - 0.01, lon - 0.01], [lat + 0.01, lon + 0.01]] })
+              }
+            />
+          )}
+        </AccountSection>
       </div>
     </aside>
   );
