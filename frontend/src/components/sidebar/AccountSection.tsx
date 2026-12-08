@@ -75,12 +75,12 @@ export const AccountSection: React.FC = () => {
                 : 'Create an account to save locations.'}
             </p>
             <label className="account-field">
-              <span>Username</span>
+              <span>{mode === 'signin' ? 'Username or email' : 'Username'}</span>
               <input
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 autoComplete="username"
-                maxLength={64}
+                maxLength={mode === 'signin' ? 254 : 64}
                 required
               />
             </label>

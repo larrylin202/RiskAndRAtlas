@@ -68,6 +68,8 @@ def signup():
         return jsonify({"error": "Enter a valid email address"}), 400
     if not USERNAME_MIN <= len(username) <= USERNAME_MAX:
         return jsonify({"error": f"Username must be {USERNAME_MIN}-{USERNAME_MAX} characters"}), 400
+    if "@" in username:  # signin treats anything with "@" as an email, so a username must never look like one
+        return jsonify({"error": "Username can't contain @"}), 400
     if not PASSWORD_MIN <= len(password) <= PASSWORD_MAX:
         return jsonify({"error": f"Password must be {PASSWORD_MIN}-{PASSWORD_MAX} characters"}), 400
 
@@ -95,12 +97,13 @@ def signin():
     creds = _credentials()
     if creds is None:
         return jsonify({"error": "username and password are required"}), 400
-    username, password = creds
-    account = db.session.get(Account, username)
+    identifier, password = creds  # the "username" field accepts either a username or an email
+    account = (Account.query.filter_by(email=identifier).first() if "@" in identifier
+               else db.session.get(Account, identifier))
     # one message for unknown user and wrong password, so usernames can't be probed
     if not check_password_hash(account.password if account else DUMMY_HASH, password) or account is None:
         return jsonify({"error": "Incorrect username or password"}), 401
-    return _session_response(username)
+    return _session_response(account.username)
 
 
 @account_bp.route("/me", methods=["GET"])

@@ -34,6 +34,9 @@ def test_signup_hashes_password_and_signin_works(client, app, username):
     assert stored != "correct horse" and ":" in stored  # werkzeug hash format
 
     assert client.post("/api/account/signin", json={"username": username.upper(), "password": "correct horse"}).status_code == 200
+    by_email = client.post("/api/account/signin", json={"username": f"{username}@EXAMPLE.com", "password": "correct horse"})
+    assert by_email.status_code == 200 and by_email.get_json()["username"] == username
+    assert client.post("/api/account/signin", json={"username": f"{username}@example.com", "password": "wrong password"}).status_code == 401
     assert client.post("/api/account/signin", json={"username": username, "password": "wrong password"}).status_code == 401
     assert client.post("/api/account/signin", json={"username": "pytest-nobody", "password": "x"}).status_code == 401
 
@@ -41,6 +44,7 @@ def test_signup_hashes_password_and_signin_works(client, app, username):
 def test_signup_validation(client, username):
     assert signup(client, username, "short").status_code == 400
     assert signup(client, "ab").status_code == 400
+    assert signup(client, "pytest-a@b.com").status_code == 400  # "@" would make a username look like an email
     assert client.post("/api/account/signup", json={"username": 5, "password": "correct horse"}).status_code == 400
     assert signup(client, username, email="not-an-email").status_code == 400
     assert client.post("/api/account/signup", json={"username": username, "password": "correct horse"}).status_code == 400  # no email
