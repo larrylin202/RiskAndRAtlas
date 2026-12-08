@@ -1,9 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { submitAccount, type AccountMode } from '../../services/account';
+import {
+  SessionExpiredError,
+  clearSession,
+  loadSession,
+  saveSession,
+  submitAccount,
+  verifySession,
+  type AccountMode,
+} from '../../services/account';
 import { UserIcon } from './icons';
 
 // Sign in / create account card at the bottom of the sidebar.
-// Signed-in state lives here for now; it is lost on reload until the backend issues a session.
+// The session (username + token) is kept in localStorage and re-checked with the backend on load.
 export const AccountSection: React.FC = () => {
   const [mode, setMode] = useState<AccountMode>('signin');
   const [username, setUsername] = useState('');
@@ -11,10 +19,24 @@ export const AccountSection: React.FC = () => {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [signedInAs, setSignedInAs] = useState<string | null>(null);
+  const [signedInAs, setSignedInAs] = useState<string | null>(() => loadSession()?.username ?? null);
   const controllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => () => controllerRef.current?.abort(), []);
+
+  // A stored session may have expired or its account been deleted; drop it if the backend says so.
+  // Any other failure (offline, server down) keeps the user signed in rather than logging them out.
+  useEffect(() => {
+    const session = loadSession();
+    if (!session) return;
+    const controller = new AbortController();
+    verifySession(session, controller.signal).catch((err) => {
+      if (controller.signal.aborted || !(err instanceof SessionExpiredError)) return;
+      clearSession();
+      setSignedInAs(null);
+    });
+    return () => controller.abort();
+  }, []);
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -29,6 +51,7 @@ export const AccountSection: React.FC = () => {
     setError(null);
     try {
       const account = await submitAccount(mode, name, password, mode === 'signup' ? address : undefined, controller.signal);
+      saveSession(account);
       setSignedInAs(account.username);
       setPassword('');
     } catch (err) {
@@ -45,6 +68,7 @@ export const AccountSection: React.FC = () => {
   };
 
   const signOut = () => {
+    clearSession();
     setSignedInAs(null);
     setUsername('');
   };
