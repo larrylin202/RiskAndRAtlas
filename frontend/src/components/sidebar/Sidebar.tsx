@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import DataRow from './DataRow';
 import SidebarSearch from './SidebarSearch';
+import AccountSection from './AccountSection';
 import useRiskScore, { type RiskScoreResponse } from '../../hooks/useRiskScore';
 import type { FacilityKind, LatLngTuple } from '../../types/hazards';
 import type { Places } from '../../types/places';
@@ -270,6 +271,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             ))}
           </div>
         </section>
+
+        <AccountSection />
       </div>
     </aside>
   );

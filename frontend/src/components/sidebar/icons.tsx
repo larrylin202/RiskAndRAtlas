@@ -85,3 +85,15 @@ export const ChevronDownIcon: React.FC<IconProps> = (props) => (
     />
   </svg>
 );
+
+export const UserIcon: React.FC<IconProps> = (props) => (
+  <svg width="20" height="20" viewBox="0 0 20 20" {...baseProps} {...props}>
+    <path
+      d="M16 18v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 16.5V18M13.5 5.5a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0Z"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
