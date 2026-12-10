@@ -1,6 +1,6 @@
 import requests
 from datetime import datetime, timedelta, timezone
-from flask import Blueprint, Response, request, jsonify
+from flask import Blueprint, Response, current_app, request, jsonify
 from sqlalchemy import JSON, Text, cast, func, literal_column, select
 from ..config import Config
 from ..extensions import db
@@ -48,6 +48,30 @@ def get_earthquakes():
 @hazards_bp.route("/wildfires", methods=["GET"])
 def get_wildfires():
     return _feature_collection("wildfire")
+
+FACILITY_MAX_SPAN_DEG = 0.5  # keeps the Overpass query small
+
+
+@hazards_bp.route("/facilities", methods=["GET"])
+def get_facilities():
+    """Hospitals, fire stations or shelters inside a bounding box, loaded from OpenStreetMap on demand."""
+    from ..services.osm import FACILITY_TAGS, fetch_facilities
+    kind = request.args.get("type")
+    box = [request.args.get(k, type=float) for k in ("south", "west", "north", "east")]
+    if kind not in FACILITY_TAGS or None in box:
+        return jsonify({"error": f"type ({', '.join(FACILITY_TAGS)}) and south, west, north, east are required"}), 400
+    south, west, north, east = box
+    if not (-90 <= south < north <= 90 and -180 <= west < east <= 180
+            and north - south <= FACILITY_MAX_SPAN_DEG and east - west <= FACILITY_MAX_SPAN_DEG):
+        return jsonify({"error": f"invalid bounding box (max {FACILITY_MAX_SPAN_DEG} degrees per side)"}), 400
+    try:
+        fetch_facilities(kind, south, west, north, east)
+    except requests.RequestException as e:
+        current_app.logger.warning("Overpass request failed: %s", type(e).__name__)
+        return jsonify({"error": "Failed to fetch OpenStreetMap data"}), 502
+    return _feature_collection(kind, func.ST_Intersects(
+        HazardFeature.geom, func.ST_MakeEnvelope(west, south, east, north, 4326)))
+
 
 @hazards_bp.route("/floods", methods=["GET"])
 def get_floods():
@@ -100,34 +124,11 @@ def get_air_quality():
         return jsonify(response.json())
 
     except requests.RequestException as e:
-        return jsonify({
-            "error": "Failed to fetch AirNow data",
-            "details": str(e),
-        }), 500
+        # str(e) embeds the request URL, which contains the API key; don't return it
+        current_app.logger.warning("AirNow request failed: %s", type(e).__name__)
+        return jsonify({"error": "Failed to fetch AirNow data"}), 502
 
     except ValueError:
         return jsonify({
             "error": "AirNow returned an invalid JSON response"
         }), 502
-
-
-    
-    if longitude is not None and latitude is not None:
-        url = f"https://www.airnowapi.org/aq/observation/current/ziplatlong/?format=text/csv&latitude={latitude}&longitude={longitude}&API_KEY={api_key}"
-    elif zipcode is not None:
-        url = f"https://www.airnowapi.org/aq/observation/current/ziplatlong/?format=text/csv&zipcode={zipcode}&API_KEY={api_key}"
-    else:
-            return jsonify({
-                "error": "Either zip is required or both lat and lon are required"
-            }), 400
-    
-    try:
-            response = requests.get(url, timeout=10)
-            response.raise_for_status()
-
-            json_data = response.json()
-        
-            return jsonify(json_data)
-    
-    except requests.RequestException as e:
-        return jsonify({"error": "Failed to fetch AirNow data", "details": str(e)}), 500

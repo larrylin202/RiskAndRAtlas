@@ -108,6 +108,8 @@ body {
   height: 100%;
   overflow-y: auto;
   background: var(--atlas-paper);
+  display: flex;
+  flex-direction: column;
 }
 
 .atlas-map {
@@ -165,7 +167,18 @@ body {
 }
 
 .atlas-content {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
   padding: var(--space-3) var(--space-4) var(--space-8);
+}
+
+.account-footer {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  padding-bottom: var(--space-3);
+  background: var(--atlas-paper);
 }
 
 .atlas-sidebar h2 {
@@ -642,102 +655,104 @@ body {
   border: 0;
 }
 
-/* --------- TopBar --------- */
-.atlas-topbar {
-  background-color: var(--atlas-paper);
-  height: var(--space-13);
+/* ---------- Account ---------- */
+
+.account-section {
+  margin-top: var(--space-10);
+  padding-bottom: var(--space-8);
 }
 
-.atlas-topbar-content {
-  display: flex;
-  justify-content: right;
-  height: 100%;
-  padding: var(--space-2) var(--space-10) var(--space-2) var(--space-10);
-  gap: var(--space-10);
-}
-
-.atlas-topbar-content p {
-  height: fit-content;
-  padding: var(--space-2);
-  margin-top: 0;
-}
-
-.sign-up-button,
-.sign-in-button,
-.log-out-button {
-  background-color: var(--atlas-card);
-  font-size: var(--text-md);
-  font-family: var(--atlas-serif);
-  padding-inline: var(--space-10);
-  border-radius: var(--radius-md);
-  border: none;
-}
-
-.sign-up-button:hover,
-.sign-in-button:hover,
-.log-out-button:hover {
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-md);
-}
-
-.account-popup {
-  background-color: var(--atlas-paper);
-  display: flex;
-  width: 300px;
-  height: fit-content;
-  justify-content: center;
-  padding: 10px;
-  gap: 10px;
-  position: fixed;
-  z-index: 1001;
-  top: 65px;
-  left: calc(100% - 325px);
+.account-card {
+  margin-top: var(--space-3);
+  padding: var(--space-4) var(--space-5);
   border-radius: var(--radius-lg);
+  background: var(--atlas-card);
 }
 
-.sign-in,
-.sign-up {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.account-card form {
+  display: grid;
+  gap: var(--space-3);
 }
 
-.sign-in label,
-.sign-up label {
-  text-align: center;
+.account-field {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--atlas-ink-muted);
+  font-size: var(--text-xs);
+  font-weight: 700;
 }
 
-.sign-in input,
-.sign-up input {
-  min-width: 0;
-  height: calc(var(--control-height) + 2px);
-  padding: 0 var(--space-3) 0 var(--space-6);
+/* Same pill field as the search bar */
+.account-field input {
+  height: var(--control-height);
+  padding: 0 var(--space-5);
   border: 0;
   border-radius: var(--radius-pill);
   color: var(--atlas-ink);
-  background: var(--atlas-card);
+  background: var(--atlas-paper);
   font-family: var(--atlas-serif);
   font-size: var(--text-md);
   font-weight: 700;
 }
 
-.sign-in button,
-.sign-up button {
-  background-color: var(--atlas-card);
-  font-size: var(--text-md);
+.account-field input:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--atlas-ink);
+}
+
+.account-button {
+  height: var(--control-height);
+  border: 1px solid var(--atlas-ink);
+  border-radius: var(--radius-pill);
+  color: var(--atlas-on-ink);
+  background: var(--atlas-ink);
   font-family: var(--atlas-serif);
-  padding-inline: var(--space-10);
-  border-radius: var(--radius-md);
-  border: none;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
 }
 
-.sign-in button:hover,
-.sign-up button:hover {
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-md);
+.account-button:hover:not(:disabled) {
+  box-shadow: var(--shadow-sm);
 }
 
-.sign-in input:focus,
-.sign-up input:focus {
-  outline: solid 2px var(--atlas-ink);
+.account-button:focus-visible,
+.account-link:focus-visible {
+  outline: 2px solid var(--atlas-ink);
+  outline-offset: 2px;
+}
+
+.account-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.account-button--secondary {
+  width: 100%;
+  margin-top: var(--space-3);
+  color: var(--atlas-ink);
+  background: transparent;
+}
+
+.account-link {
+  padding: var(--space-1);
+  border: 0;
+  color: var(--atlas-ink-muted);
+  background: none;
+  font-family: var(--atlas-serif);
+  font-size: var(--text-xs);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.account-user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.account-user__icon {
+  flex: 0 0 auto;
+  color: var(--atlas-ink);
 }

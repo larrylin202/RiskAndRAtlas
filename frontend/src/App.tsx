@@ -2,10 +2,11 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import HazardMap from './components/map/HazardMap';
 import Sidebar from './components/sidebar/Sidebar';
-import TopBar from './components/topbar/TopBar';
-import type { LatLngTuple } from './types/hazards';
+import type { FacilityKind, LatLngTuple } from './types/hazards';
 import type { Places } from './types/places';
 import { formatCoords } from './utils/format';
+import { loadSession, type Session } from './services/account';
+import { useSavedLocations } from './hooks/useSavedLocations';
 
 export const App: React.FC = () => {
   // GPS position, a place chosen from search, or a spot double-clicked on the map
@@ -13,11 +14,20 @@ export const App: React.FC = () => {
   const [selectedPlace, setSelectedPlace] = useState<Places | null>(null);
   const [pickedLocation, setPickedLocation] = useState<LatLngTuple | null>(null);
   const [pickCount, setPickCount] = useState(0);
+  const [facilityKinds, setFacilityKinds] = useState<FacilityKind[]>([]);
   const [locationError, setLocationError] = useState<string | null>(null);
+  const [session, setSession] = useState<Session | null>(loadSession);
+  const saved = useSavedLocations(session);
 
   const handleSelectPlace = useCallback((place: Places) => {
     setSelectedPlace(place);
     setPickedLocation(null);
+  }, []);
+
+  const toggleFacility = useCallback((kind: FacilityKind) => {
+    setFacilityKinds((current) =>
+      current.includes(kind) ? current.filter((k) => k !== kind) : [...current, kind]
+    );
   }, []);
 
   const handleMapPick = useCallback((coords: LatLngTuple) => {
@@ -45,15 +55,24 @@ export const App: React.FC = () => {
         locationLabel={locationLabel}
         locationError={locationError}
         onSelectPlace={handleSelectPlace}
+        facilityKinds={facilityKinds}
+        onToggleFacility={toggleFacility}
         searchKey={pickCount}
         initialSearchText={pickedLocation ? formatCoords(pickedLocation) : ''}
+        session={session}
+        onSessionChange={setSession}
+        savedLocations={saved.locations}
+        savedError={saved.error}
+        onSaveLocation={saved.save}
+        onRemoveLocation={saved.remove}
       />
       <div className="atlas-map">
-        <TopBar></TopBar>
         <HazardMap
           deviceLocation={deviceLocation}
           selectedPlace={selectedPlace}
           pickedLocation={pickedLocation}
+          facilityKinds={facilityKinds}
+          savedLocations={saved.locations}
           onDeviceLocationFound={setDeviceLocation}
           onLocationError={setLocationError}
           onMapPick={handleMapPick}

@@ -15,3 +15,5 @@ export interface HazardProperties {
 export type HazardFeatureCollection = FeatureCollection<Geometry, HazardProperties>;
 
 export type LatLngTuple = [number, number];
+
+export type FacilityKind = 'hospital' | 'fire_station' | 'shelter';

@@ -6,7 +6,8 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 
 import LocationController from './LocationController';
-import type { HazardFeatureCollection, HazardProperties, LatLngTuple } from '../../types/hazards';
+import FacilityLayers from './FacilityLayers';
+import type { FacilityKind, HazardFeatureCollection, HazardProperties, LatLngTuple } from '../../types/hazards';
 
 // Leaflet default marker icon resolution for bundlers
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
@@ -16,6 +17,7 @@ import FlyToPlace from '../FlyToPlace';
 import type { Places } from '../../types/places';
 import { formatCoords } from '../../utils/format';
 import { apiUrl } from '../../services/apiBase';
+import type { SavedLocations } from '../../services/account';
 
 const DefaultIcon = L.icon({
   iconUrl: markerIcon,
@@ -28,6 +30,15 @@ const DefaultIcon = L.icon({
 });
 
 L.Marker.prototype.options.icon = DefaultIcon;
+
+// Teardrop pin in green, to tell saved locations apart from the blue search/pick pins
+const SavedIcon = L.divIcon({
+  className: '',
+  html: '<svg width="28" height="38" viewBox="0 0 24 32"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20C24 5.4 18.6 0 12 0z" fill="#16a34a" stroke="#fff" stroke-width="1.5"/><circle cx="12" cy="12" r="4.5" fill="#fff"/></svg>',
+  iconSize: [28, 38],
+  iconAnchor: [14, 38],
+  popupAnchor: [0, -34],
+});
 
 const HAZARD_LAYERS = {
   earthquakes: { url: '/api/hazards/earthquakes', name: 'earthquake' },
@@ -64,6 +75,8 @@ interface HazardMapProps {
   deviceLocation: LatLngTuple | null;
   selectedPlace: Places | null;
   pickedLocation: LatLngTuple | null;
+  facilityKinds: FacilityKind[];
+  savedLocations: SavedLocations;
   onDeviceLocationFound?: (coords: LatLngTuple) => void;
   onLocationError?: (message: string) => void;
   onMapPick?: (coords: LatLngTuple) => void;
@@ -73,6 +86,8 @@ export const HazardMap: React.FC<HazardMapProps> = ({
   deviceLocation,
   selectedPlace,
   pickedLocation,
+  facilityKinds,
+  savedLocations,
   onDeviceLocationFound,
   onLocationError,
   onMapPick,
@@ -286,6 +301,14 @@ export const HazardMap: React.FC<HazardMapProps> = ({
             onEachFeature={onEachHazardFeature}
           />
         )}
+        {Object.entries(savedLocations).map(([name, { lat, lon }]) => (
+          <Marker key={name} position={[lat, lon]} icon={SavedIcon}>
+            <Popup>
+              <strong>{name}</strong>
+            </Popup>
+          </Marker>
+        ))}
+        <FacilityLayers kinds={facilityKinds} />
       </MapContainer>
     </div>
   );
