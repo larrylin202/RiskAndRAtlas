@@ -1,4 +1,4 @@
-# Setup
+# Setup (Skip to 'Accessing/Running Website' section to access deployed application on the web)
 Assumes you're starting a terminal/command prompt in the folder.
 Do these in separate terminals.
 
@@ -44,6 +44,18 @@ python run.py
 ## Checking it works
 Open http://localhost:5000/api/health. It returns `"database": "ok"` and when each feed
 last refreshed, or **503** if the database is unreachable (check `DATABASE_URI`).
+
+# Accessing/Running the Website
+
+## Deployed Website (Recommended)
+Website is deployed and running using GitHub Pages, no need to run local commands for accessing this website.
+* Website can accessed on any browser with: https://larrylin202.github.io/RiskAndRAtlas/
+
+## Local Website
+Website can be run locally using the steps outlined in the Setup section, this requires both the standard setup and 
+database setup (Database setup Option B recommended for individuals not working on the project for security purposes) 
+steps to be completed first. Some environmental variables in the `.env.example` such as some API keys are excluded 
+for security purposes.
 
 ## Tables
 | Table | What's in it |
