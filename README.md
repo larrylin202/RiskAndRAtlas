@@ -1,4 +1,5 @@
-# Setup (Skip to 'Accessing/Running Website' section to access deployed application on the web)
+# Setup
+(Skip to 'Accessing/Running Website' section to access deployed application on the web)
 Assumes you're starting a terminal/command prompt in the folder.
 Do these in separate terminals.
 
